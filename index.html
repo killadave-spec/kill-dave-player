@@ -403,9 +403,9 @@ $('#pPlay').innerHTML=PLAY;
 function fill(sel,vals){$(sel).innerHTML='<option value="">Any</option>'+vals.map(v=>`<option>${esc(v)}</option>`).join('')}
 async function getJSON(url,label){
   const res=await dbx('https://content.dropboxapi.com/2/files/download',{path:'/Claude Catalog Scanner/player/'+url});if(!res.ok)throw new Error(res.status);
-  const rd=res.body?.getReader?.();if(!rd)return res.json();
+  const rd=res.body?.getReader?.();if(!rd)return JSON.parse((await res.text()).replace(/:(-?Infinity|NaN)([,}])/g,':null$2'));
   let got=0,parts=[];for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('#sub').textContent=`Loading ${label}… ${(got/1024|0).toLocaleString()} KB`}
-  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()))}
+  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()).replace(/:(-?Infinity|NaN)([,}])/g,':null$2'))}
 (async()=>{
   try{await finishLogin()}catch(e){$('#sub').textContent=e.message;}
   if(!LS.get('kd-refresh')){$('#sub').innerHTML='<button class="btn pri" id="login" style="font-size:17px;padding:12px 18px">Connect Dropbox</button><div style="margin-top:8px;opacity:.7">One time only. Songs stream straight from your Dropbox.</div>';$('#login').onclick=startLogin;return}
