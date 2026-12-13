@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kill Dave</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kill Dave">
+<meta name="theme-color" content="#111111">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<meta name="claude:search" content="A private music library and player launcher for a producer's songs, demos and bounces. Search and filter the whole catalog by tier, stars, lane, type, status, BPM and pitch follow-ups, or open the Recent tab for the newest bounces, then tap play to stream each song from Dropbox. Dark, phone-first list with expandable song details, versions, star ratings and listening notes.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#121116;--panel:#1b1a21;--line:#2d2a35;--ink:#f3efe8;--mute:#a49fae;--acc:#ff4b2b;--acc2:#ff9a3c;--gold:#ffc53d;--ok:#6fd39a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Archivo,Inter,sans-serif;line-height:1.05;margin:0}
+a{color:inherit}button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:880px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto;scrollbar-width:none}[hidden]{display:none!important}.scroll::-webkit-scrollbar{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+[data-pin]{display:none!important}
+</style>
+</head>
+<body>
+<style>
+header{padding:22px 0 10px}
+header h1{font-size:clamp(32px,7vw,46px);font-weight:800;letter-spacing:-.01em}
+header h1 span{color:var(--acc)}
+#sub{color:var(--mute);font-size:14px;margin-top:6px}
+</style>
+<header class="wrap"><h1>Kill Dave <span>Player</span></h1><div id="sub">Loading your library…</div></header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 10px;border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tab{flex:1;min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:12px;font-weight:600;cursor:pointer}
+.tab[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+#q{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 14px;font-size:16px}
+#q::placeholder{color:var(--mute)}
+.chips{display:flex;gap:8px;margin-top:10px;padding-bottom:2px}
+.chip{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+details.f{margin-top:10px}
+details.f summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px;display:flex;align-items:center;gap:8px}
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+.fg label{display:grid;gap:3px;font-size:13px;color:var(--mute)}
+.fg select,.fg input{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px;font-size:16px}
+#clear{min-height:42px;border-radius:10px;border:1px solid var(--line);background:transparent;cursor:pointer;align-self:end}
+#count{color:var(--mute);font-size:14px;margin:12px 0 4px}
+</style>
+<div class="bar"><div class="wrap">
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tLib" aria-selected="true">Library</button>
+    <button class="tab" role="tab" id="tRec" aria-selected="false">Recent · 50</button>
+  </div>
+  <input id="q" type="search" placeholder="Search songs, co-writers, artists, genre…" autocomplete="off">
+</div></div>
+<div class="wrap">
+  <div id="libctl">
+    <div class="chips scroll" id="chips"></div>
+    <details class="f"><summary>Filters &amp; sort <span id="fcount"></span></summary>
+      <div class="fg">
+        <label>Lane<select id="fLane"></select></label>
+        <label>Type<select id="fType"></select></label>
+        <label>Status<select id="fStatus"></select></label>
+        <label>Year<select id="fYear"></select></label>
+        <label>Vocals<select id="fVox"><option value="">Any</option><option>Yes</option><option>No</option></select></label>
+        <label>Vocal gender<select id="fVg"><option value="">Any</option><option value="Female">Female</option><option value="Male">Male</option><option value="versions">Has male/female versions</option></select></label>
+        <label>Mood<select id="fMood"></select></label>
+        <label>Energy from<input id="fE1" type="number" inputmode="numeric" min="1" max="10" placeholder="1"></label>
+        <label>BPM from<input id="fB1" type="number" inputmode="numeric" placeholder="60"></label>
+        <label>BPM to<input id="fB2" type="number" inputmode="numeric" placeholder="180"></label>
+        <label>Sort<select id="fSort"><option value="w">Weight</option><option value="last">Last worked</option><option value="t">Title A–Z</option><option value="bpm">BPM</option></select></label>
+        <button id="clear" type="button">Clear filters</button>
+      </div>
+    </details>
+  </div>
+</div>
+
+<style>
+main{padding-bottom:40px}
+#list,#rec{list-style:none;margin:0;padding:0}
+.row{border-bottom:1px solid var(--line)}
+.rh{display:flex;align-items:center;gap:10px;padding:10px 0}
+.main{flex:1;text-align:left;background:none;border:0;padding:4px 0;cursor:pointer;display:grid;gap:2px;min-height:44px}
+.t{font-weight:600;font-size:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.m{color:var(--mute);font-size:13px}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;background:#59536a}
+.d1{background:var(--acc)}.d2{background:var(--acc2)}.d3{background:#8b8597}
+.st{color:var(--gold);font-size:14px;letter-spacing:1px}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:#2a2633;color:var(--ink)}
+.tag.hot{background:rgba(255,75,43,.18);color:#ff8a73}.tag.go{background:rgba(111,211,154,.16);color:var(--ok)}
+.play{flex:none;width:48px;height:48px;border-radius:50%;background:var(--acc);display:grid;place-items:center;text-decoration:none}
+.play svg{width:18px;height:18px;margin-left:3px;fill:#fff}
+.play.off{background:var(--panel);pointer-events:none;opacity:.45}
+.det{padding:4px 0 16px 0;display:grid;gap:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.box h3{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}
+.rate{display:flex;gap:4px;align-items:center}
+.rate button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;font-size:22px;cursor:pointer;color:#5d5868}
+.rate button.on{color:var(--gold)}
+.note{width:100%;min-height:76px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px;font-size:16px;resize:vertical}
+.saved{font-size:12px;color:var(--mute);margin-left:auto}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;text-decoration:none;cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.msg{font-size:13px;color:var(--mute)}
+.vers{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.vers li{display:flex;gap:10px;align-items:center;font-size:14px;min-height:40px}
+.vers a{flex:1;overflow-wrap:anywhere;text-decoration:none}
+.vers time{color:var(--mute);font-size:12px;flex:none;width:72px}
+dl.info{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:0;font-size:14px}
+dl.info dt{color:var(--mute)}dl.info dd{margin:0;overflow-wrap:anywhere}
+.fb{font-size:14px;margin:0;white-space:pre-wrap}
+#more{display:block;margin:18px auto 0;min-height:46px;padding:0 22px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-weight:600;cursor:pointer}
+.day{list-style:none;font-family:Archivo,Inter,sans-serif;font-weight:600;font-size:15px;color:var(--mute);padding:18px 0 4px;border-bottom:1px solid var(--line)}
+.fn{font-size:12px;color:var(--mute);overflow-wrap:anywhere}
+#empty{color:var(--mute);padding:30px 0;text-align:center}
+button.play{border:0;cursor:pointer;color:#fff}
+.play.ext{background:transparent;border:1px solid var(--line);width:auto;padding:0 12px;border-radius:999px;font-size:12px;font-weight:600;color:var(--mute);gap:4px;display:inline-flex;align-items:center;height:40px}
+.row.cur .t{color:var(--acc)}
+#pbar{position:fixed;left:0;right:0;bottom:0;z-index:9;background:#1d1b23;border-top:1px solid var(--line);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+.pb{display:flex;align-items:center;gap:8px}
+.pb button{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:transparent;display:grid;place-items:center;cursor:pointer}
+.pb button svg{width:20px;height:20px;fill:var(--ink)}
+.pb #pPlay{background:var(--acc);width:50px;height:50px}.pb #pPlay svg{fill:#fff}
+.pinfo{flex:1;display:grid;gap:2px}
+#pT{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pM{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prog{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+#pSeek{flex:1;accent-color:var(--acc);height:24px}
+body.playing{padding-bottom:110px}
+</style>
+<main class="wrap">
+  <div id="count"></div>
+  <ul id="list" aria-live="polite"></ul>
+  <button id="more" type="button" hidden>Show more</button>
+  <ul id="rec" hidden></ul>
+  <div id="empty" hidden>No songs match. Try fewer filters.</div>
+</main>
+
+<div id="pbar" hidden><div class="wrap pb">
+  <button id="pPrev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+  <button id="pPlay" aria-label="Play or pause"></button>
+  <button id="pNext" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+  <div class="pinfo"><div id="pT"></div><div id="pM"></div>
+    <div class="prog"><span id="pCur">0:00</span><input id="pSeek" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="pDur">0:00</span></div></div>
+</div></div>
+<audio id="au" preload="metadata"></audio>
+<style>
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:13px;padding:18px 0 40px}
+footer p{margin:0 0 6px;max-width:70ch}
+</style>
+<footer class="wrap">
+  <p>Songs with a red play button play right here, from 128k copies stored in the player. A player page holds up to 256 MB, about 120 songs: your 50 newest bounces plus your top songs by weight. Songs marked <b>Dropbox ↗</b> open in Dropbox. To swap one in, open it and tap <b>Add to player</b>; it's added at the next refresh. "Versions" and "Original bounce" open your full-quality files in Dropbox.</p>
+  <p><b>Quiet</b> marks a full mix under −9 LUFS, below your −8 to −5 target. It turns red under −12 LUFS, which usually means the master chain was off. Stems, a cappellas and score cues aren't flagged. New bounces are checked every night.</p>
+  <p>Stars and listening notes sync between your phone and computer. Your weekly scan adds new songs, and the Recent tab updates when the scan runs.</p>
+  <p id="gen"></p>
+</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const enc=p=>p.split('/').map(encodeURIComponent).join('/');
+const pv=p=>'https://www.dropbox.com/preview/'+enc(p);
+const fold=p=>'https://www.dropbox.com/home/'+enc(p);
+const base=p=>p.split('/').pop();
+const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l15 8-15 8z"/></svg>';
+const PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+const APP_KEY='ssti8lz7baflll4';
+const REDIRECT=location.origin+location.pathname;
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+let ACC=null,ACC_EXP=0;
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function startLogin(){
+  const v=b64u(crypto.getRandomValues(new Uint8Array(48)));LS.set('kd-verifier',v);
+  const ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
+  const st=b64u(crypto.getRandomValues(new Uint8Array(12)));LS.set('kd-state',st);
+  location.href='https://www.dropbox.com/oauth2/authorize?'+new URLSearchParams({client_id:APP_KEY,response_type:'code',code_challenge:ch,code_challenge_method:'S256',token_access_type:'offline',redirect_uri:REDIRECT,state:st})}
+async function tokenCall(params){
+  const r=await fetch('https://api.dropboxapi.com/oauth2/token',{method:'POST',body:new URLSearchParams({client_id:APP_KEY,...params})});
+  if(!r.ok)throw new Error('auth '+r.status);return r.json()}
+async function token(){
+  if(ACC&&Date.now()<ACC_EXP-60000)return ACC;
+  const rt=LS.get('kd-refresh');if(!rt)throw new Error('signed out');
+  const j=await tokenCall({grant_type:'refresh_token',refresh_token:rt});ACC=j.access_token;ACC_EXP=Date.now()+(j.expires_in||14400)*1000;return ACC}
+async function finishLogin(){
+  const q=new URLSearchParams(location.search);const code=q.get('code');if(!code)return false;
+  history.replaceState(null,'',REDIRECT+location.hash);
+  if(q.get('state')!==LS.get('kd-state'))throw new Error('Sign-in did not match. Try again.');
+  const j=await tokenCall({grant_type:'authorization_code',code,code_verifier:LS.get('kd-verifier')||'',redirect_uri:REDIRECT});
+  if(j.refresh_token)LS.set('kd-refresh',j.refresh_token);ACC=j.access_token;ACC_EXP=Date.now()+(j.expires_in||14400)*1000;LS.del('kd-verifier');return true}
+async function dbx(url,arg,body){
+  const t=await token();const isC=url.includes('content.dropboxapi');
+  const r=await fetch(url,{method:'POST',headers:isC?{Authorization:'Bearer '+t,'Dropbox-API-Arg':JSON.stringify(arg)}:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:isC?undefined:JSON.stringify(arg)});
+  if(r.status===401){ACC=null;throw new Error('auth')}if(!r.ok)throw new Error('dropbox '+r.status);return r}
+const LINKS={};
+async function tmpLink(pl){
+  const c=LINKS[pl];if(c&&Date.now()<c.exp)return c.url;
+  const j=await (await dbx('https://api.dropboxapi.com/2/files/get_temporary_link',{path:'/'+pl})).json();
+  LINKS[pl]={url:j.link,exp:Date.now()+3.5*3600e3};return j.link}
+const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';let unlocked=false;
+let HOST={},Q=[],qi=-1,curKey='';const au=document.getElementById('au');
+const FOLLOW=new Set(['Follow up now','Had interest – revisit','In play / hold','Waiting on reply']);
+let LIB=[],BY={},REC=[],marks={},shown=60,tab='lib',preset='all',open=new Set();
+let db=null;const saving={},timers={},dirty=new Set();
+const PRESETS=[
+ ['all','All'],['star','★ Starred'],['top','Tier 1'],['pitch','Top pitches'],['sync','Sync'],['start','Song starters'],
+ ['here','Plays here'],['quiet','Quiet masters'],['follow','Follow up'],['ready','Ready – not sent'],['notes','With notes'],['mb','Milkblood'],['score','Score / Ad']];
+const PF={
+ all:()=>true, star:s=>(marks[s.id]?.s??s.s0??0)>0, top:s=>s.tr===1,
+ pitch:s=>s.tr&&s.tr<=2&&!/^No|Released/.test(s.pit||'')&&s.l!=='Score / Ad / TV',
+ sync:s=>/Sync/.test(s.p||''), start:s=>s.ty==='Instrumental / starter'&&s.tr&&s.tr<=3,
+ follow:s=>FOLLOW.has(s.f), ready:s=>s.f==='Ready – not sent', notes:s=>!!(marks[s.id]?.n),
+ mb:s=>s.l==='Milkblood', here:s=>!!HOST[s.pl], quiet:s=>!!s.qf, score:s=>s.l==='Score / Ad / TV'};
+const fdate=t=>new Date(t*1000).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'2-digit'});
+const stars=n=>n?'★'.repeat(n):'';
+const yr=s=>(s.last||'').slice(0,4);
+
+$('#chips').innerHTML=PRESETS.map(([k,l])=>`<button class="chip" data-p="${k}" aria-pressed="${k==='all'}">${l}</button>`).join('');
+
+function meta(s){return [s.l,yr(s),s.bpm?s.bpm+' BPM':'',s.k,s.ty==='Instrumental / starter'?'Instrumental':''].filter(Boolean).map(esc).join(' · ')}
+function tags(s){let h='';if(s.f){const hot=s.f==='Follow up now'||s.f==='Ready – not sent';h+=`<span class="tag ${hot?'hot':s.f==='Cut / released'?'go':''}">${esc(s.f)}</span>`}if(/Sync/.test(s.p||''))h+='<span class="tag">Sync</span>';if(s.qf)h+=qtag(s.qf,s.lu);return h}
+function qtag(f,lu){return `<span class="tag ${/^too/.test(f)?'hot':''}" title="${esc(f)}">Quiet ${lu!=null?esc(lu)+' LUFS':''}</span>`}
+function playBtn(key,h,link,t){
+  if(h)return `<button class="play" data-k="${esc(key)}" aria-label="Play ${esc(t)}">${curKey===key&&!au.paused?PAUSE:PLAY}</button>`;
+  return link?`<a class="play ext" href="${esc(link)}" target="_blank" rel="noopener" aria-label="Open ${esc(t)} in Dropbox">Dropbox ↗</a>`:`<span class="play off">${PLAY}</span>`}
+function rowHTML(s){
+  const m=marks[s.id]||{};const link=s.pl?pv(s.pl):'';
+  return `<li class="row${curKey===s.id?' cur':''}" data-id="${s.id}"><div class="rh">
+   <button class="main" aria-expanded="${open.has(s.id)}"><span class="t"><span class="dot d${s.tr||0}"></span>${esc(s.t)} <span class="st">${stars(m.s??s.s0)}</span>${tags(s)}</span><span class="m">${meta(s)}</span></button>
+   ${playBtn(s.id,HOST[s.pl],link,s.t)}</div>
+   ${open.has(s.id)?detHTML(s):''}</li>`}
+function detHTML(s){
+  const m=marks[s.id]||{};
+  const info=[['Status',s.st],['Type',s.ty],['Weight',s.w!=null?s.w+(s.tr?` (tier ${s.tr})`:''):''],['Artist / for',s.a],['Co-writers',s.cw],['Genre',s.g],['BPM / key',[s.bpm,s.k].filter(Boolean).join(' · ')],['Vocals',s.v],
+   ['Bounces',s.nb?`${s.nb}${s.cr?` (${s.cr} credited)`:''}`:''],['Worked on',[s.first,s.last].filter(Boolean).join(' → ')],['Last pitched',s.lp?`${s.lp}${s.ns?` · sent ${s.ns}×`:''}`:''],['Pitchable',s.pit],['Sent in folders',s.sh]]
+   .filter(x=>x[1]).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+  const vers=(s.vs||[]).map(([p,t])=>`<li><time>${fdate(t)}</time><a href="${esc(pv(p))}" target="_blank" rel="noopener">${esc(base(p))}</a></li>`).join('');
+  return `<div class="det">
+   <div class="box"><h3>Your rating &amp; listening notes</h3>
+    <div class="rate">${[1,2,3].map(n=>`<button data-r="${n}" class="${(m.s??s.s0??0)>=n?'on':''}" aria-label="${n} star${n>1?'s':''}">★</button>`).join('')}<span class="saved" data-sv></span></div>
+    <textarea class="note" data-n placeholder="Ideas while listening: arrangement, who it's for, what to fix…">${esc(m.n||'')}</textarea></div>
+   <div class="acts">
+    <button class="btn${m.p?' pri':''}" data-pin aria-pressed="${!!m.p}">${HOST[s.pl]?(m.p?'✓ Kept in player':'In player · keep it'):(m.p?'✓ Will be added to player':'Add to player')}</button>
+    <button class="btn" data-app>Open in Dropbox app</button>
+    ${s.fo?`<a class="btn" href="${esc(fold(s.fo))}" target="_blank" rel="noopener">Session folder</a>`:''}
+    ${s.src&&s.src!==s.pl?`<a class="btn" href="${esc(pv(s.src))}" target="_blank" rel="noopener">Original bounce</a>`:''}
+   </div><div class="msg" data-msg hidden></div>
+   ${vers?`<div class="box"><h3>Versions (newest first)</h3><ul class="vers">${vers}</ul></div>`:''}
+   ${s.fb?`<div class="box"><h3>Pitch history</h3><p class="fb">${esc(s.fb)}</p></div>`:''}
+   ${(s.tg||s.lu!=null||s.ds)?`<div class="box"><h3>Sound</h3>${s.ds?`<p class="fb" style="margin:0 0 10px">${esc(s.ds)}</p>`:''}<dl class="info">${[['Mood',s.md||''],['Energy',s.en?s.en+' / 10':''],['Sounds like',(s.tg||[]).join(', ')],['Vocals',[s.vo,s.vg,s.vv].filter(Boolean).join(' · ')],['Structure',[s.it?'intro '+s.it:'',s.bm?'big moments '+s.bm:''].filter(Boolean).join(', ')],['Alt versions',s.al||''],['Detected',[s.ba?Math.round(s.ba)+' BPM':'',s.ka].filter(Boolean).join(' · ')],['Loudness',s.lu!=null?`${s.lu} LUFS · peak ${s.pk??'?'} dB`+(s.qf?` — ${s.qf}`:''):'']].filter(x=>x[1]).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>`:''}
+   <div class="box"><dl class="info">${info}</dl>${s.n?`<p class="fb" style="margin-top:8px;color:var(--mute)">${esc(s.n)}</p>`:''}</div>
+  </div>`}
+
+function filtered(){
+  const q=$('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const L=$('#fLane').value,T=$('#fType').value,S=$('#fStatus').value,Y=$('#fYear').value,V=$('#fVox').value;
+  const b1=+$('#fB1').value||0,b2=+$('#fB2').value||0,pf=PF[preset];
+  const VG=$('#fVg').value,MO=$('#fMood').value,E1=+$('#fE1').value||0;
+  let r=LIB.filter(s=>pf(s)&&(!L||s.l===L)&&(!T||s.ty===T)&&(!S||s.st===S)&&(!Y||yr(s)===Y)&&(!V||s.v===V)
+    &&(!b1||(s.bpm&&s.bpm>=b1))&&(!b2||(s.bpm&&s.bpm<=b2))
+    &&(!VG||(VG==='versions'?!!s.vv:(s.vg||'').startsWith(VG)||(s.vv||'').toLowerCase().includes(VG.toLowerCase()+'-vocal')||(s.vv||'').startsWith('Female + male')))
+    &&(!MO||(s.md||'').startsWith(MO))&&(!E1||(s.en||0)>=E1)&&q.every(w=>s._h.includes(w)));
+  const so=$('#fSort').value;
+  if(so==='last')r.sort((a,b)=>(b.last||'').localeCompare(a.last||''));
+  else if(so==='t')r.sort((a,b)=>a.t.localeCompare(b.t));
+  else if(so==='bpm')r.sort((a,b)=>(a.bpm||999)-(b.bpm||999));
+  else if(preset==='star')r.sort((a,b)=>(marks[b.id]?.s??b.s0??0)-(marks[a.id]?.s??a.s0??0)||(b.w||0)-(a.w||0));
+  return r}
+function render(){
+  const nf=['#fLane','#fType','#fStatus','#fYear','#fVox','#fB1','#fB2','#fVg','#fMood','#fE1'].filter(i=>$(i).value).length;
+  $('#fcount').textContent=nf?`(${nf} on)`:'';
+  if(tab==='rec')return renderRec();
+  const r=filtered();
+  $('#count').textContent=`${r.length.toLocaleString()} song${r.length===1?'':'s'}`;
+  $('#list').innerHTML=r.slice(0,shown).map(rowHTML).join('');
+  $('#more').hidden=r.length<=shown;$('#empty').hidden=r.length>0}
+function renderRec(){
+  const q=$('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const items=REC.filter(x=>{const s=BY[x.id];const h=((s?s._h:'')+' '+x.path).toLowerCase();return q.every(w=>h.includes(w))});
+  $('#count').textContent=`Your ${items.length} most recent songs, newest bounce first`;
+  let day='',h='';const today=new Date().toDateString(),yest=new Date(Date.now()-864e5).toDateString();
+  for(const x of items){
+    const d=new Date(x.mt*1000),ds=d.toDateString();
+    if(ds!==day){day=ds;h+=`<li class="day">${ds===today?'Today':ds===yest?'Yesterday':d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</li>`}
+    const s=BY[x.id]||{t:base(x.path)};const link=x.pl?pv(x.pl):pv(x.path);const key='r'+x.mt+x.id;
+    const more=(x.more||[]).map(([p,t])=>`<li><time>${fdate(t)}</time><a href="${esc(pv(p))}" target="_blank" rel="noopener">${esc(base(p))}</a></li>`).join('');
+    const rh=HOST[x.pl];
+    h+=`<li class="row${curKey==='r:'+x.mt+x.id?' cur':''}" data-rid="${esc(key)}"><div class="rh"><button class="main" aria-expanded="${open.has(key)}"><span class="t"><span class="dot d${s.tr||0}"></span>${esc(s.t)} <span class="st">${stars(marks[x.id]?.s)}</span>${x.qf?qtag(x.qf,x.lu):''}</span>
+      <span class="m">${d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}${s.l?' · '+esc(s.l):''}</span><span class="fn">${esc(base(x.path))}</span></button>
+      ${playBtn('r:'+x.mt+x.id,rh,link,s.t)}</div>
+      ${open.has(key)?`<div class="det">${more?`<div class="box"><h3>Earlier versions</h3><ul class="vers">${more}</ul></div>`:''}
+        <div class="acts"><a class="btn" href="${esc(pv(x.path))}" target="_blank" rel="noopener">Original bounce</a>${x.id&&BY[x.id]?`<button class="btn" data-goto="${x.id}">Song details</button>`:''}</div></div>`:''}</li>`}
+  $('#rec').innerHTML=h;$('#empty').hidden=items.length>0}
+
+function setTab(t){tab=t;$('#tLib').setAttribute('aria-selected',t==='lib');$('#tRec').setAttribute('aria-selected',t==='rec');
+  $('#libctl').hidden=t==='rec';$('#list').hidden=t==='rec';$('#rec').hidden=t!=='rec';$('#more').hidden=true;
+  $('#q').placeholder=t==='rec'?'Search recent bounces…':'Search songs, co-writers, artists, genre…';
+  try{history.replaceState(null,'',t==='rec'?'#recent':'#library')}catch(e){}render()}
+$('#tLib').onclick=()=>setTab('lib');$('#tRec').onclick=()=>setTab('rec');
+$('#chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;preset=b.dataset.p;shown=60;
+  document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));render()};
+let qt;$('#q').oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{shown=60;render()},120)};
+['#fLane','#fType','#fStatus','#fYear','#fVox','#fB1','#fB2','#fSort','#fVg','#fMood','#fE1'].forEach(i=>$(i).onchange=()=>{shown=60;render()});
+$('#clear').onclick=()=>{['#fLane','#fType','#fStatus','#fYear','#fVox','#fB1','#fB2','#fVg','#fMood','#fE1'].forEach(i=>$(i).value='');$('#fSort').value='w';render()};
+$('#more').onclick=()=>{shown+=60;render()};
+
+document.addEventListener('click',async e=>{
+  const pb=e.target.closest('button.play[data-k]');
+  if(pb){const k=pb.dataset.k;if(k===curKey){au.paused?au.play().catch(()=>{}):au.pause();return}startQueue(k);return}
+  const g=e.target.closest('[data-goto]');
+  if(g){const id=g.dataset.goto;setTab('lib');$('#q').value=BY[id].t;preset='all';document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.p==='all'));open.add(id);render();return}
+  const mb=e.target.closest('.main');
+  if(mb){const li=mb.closest('.row');const k=li.dataset.id||li.dataset.rid;open.has(k)?open.delete(k):open.add(k);
+    if(li.dataset.id){li.outerHTML=rowHTML(BY[k])}else renderRec();return}
+  const rb=e.target.closest('[data-r]');
+  if(rb){const id=rb.closest('.row').dataset.id;const n=+rb.dataset.r;const m={...(marks[id]||{})};const cur=m.s??BY[id]?.s0??0;m.s=(cur===n?0:n);marks[id]=m;
+    dirty.add(id);rb.parentElement.querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('on',+x.dataset.r<=m.s));
+    const st=rb.closest('.row').querySelector('.st');if(st)st.textContent=stars(m.s);save(id);return}
+  const pn=e.target.closest('[data-pin]');
+  if(pn){const id=pn.closest('.row').dataset.id;const m={...(marks[id]||{})};m.p=m.p?0:1;marks[id]=m;dirty.add(id);
+    const inP=!!HOST[BY[id].pl];pn.textContent=inP?(m.p?'✓ Kept in player':'In player · keep it'):(m.p?'✓ Will be added to player':'Add to player');pn.classList.toggle('pri',!!m.p);save(id);return}
+  const ab=e.target.closest('[data-app]');
+  if(ab)appLink(ab);
+});
+document.addEventListener('input',e=>{if(!e.target.matches('[data-n]'))return;const id=e.target.closest('.row').dataset.id;
+  marks[id]={...(marks[id]||{}),n:e.target.value};dirty.add(id);clearTimeout(timers[id]);timers[id]=setTimeout(()=>save(id),800)});
+
+async function save(id){
+  const sv=document.querySelector(`.row[data-id="${id}"] [data-sv]`);
+  if(!db){if(sv)sv.textContent='Stars and notes save in the Claude version of the player';return}
+  if(saving[id]){saving[id].again=true;return}
+  saving[id]={again:false};if(sv)sv.textContent='Saving…';
+  try{do{saving[id].again=false;const m=marks[id]||{};
+      await db.doc('marks/'+id).set({s:m.s||0,n:(m.n||'').slice(0,4000),p:m.p?1:0,t:BY[id]?.t||'',at:new Date().toISOString()})}while(saving[id].again);
+    const s2=document.querySelector(`.row[data-id="${id}"] [data-sv]`);if(s2)s2.textContent='Saved';dirty.delete(id);}
+  catch(err){const s2=document.querySelector(`.row[data-id="${id}"] [data-sv]`);if(s2)s2.textContent=err?.code==='quota_exceeded'?'Storage full':'Not saved, try again'}
+  finally{delete saving[id]}}
+
+const appCache={};try{Object.assign(appCache,JSON.parse(localStorage.getItem('kdp-app')||'{}'))}catch(e){}
+async function appLink(btn){const s0=BY[btn.closest('.row').dataset.id];if(s0&&(s0.src||s0.pl)){window.open(pv(s0.src||s0.pl),'_blank','noopener');return}
+  const li=btn.closest('.row'),s=BY[li.dataset.id],msg=li.querySelector('[data-msg]');
+  const path=s.pl||s.src;if(!path)return;
+  const show=(t,url)=>{msg.hidden=false;msg.textContent=t;if(url){const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.className='btn pri';a.textContent='Open in Dropbox app ↗';btn.replaceWith(a)}};
+  if(appCache[path])return show('',appCache[path]);
+  const mcp=window.claude?await window.claude.use('mcp').catch(()=>null):null;
+  if(!mcp)return show('The Dropbox connection is only available when this page is open in Claude. Use Play instead.');
+  btn.disabled=true;btn.textContent='Making a private link…';
+  try{const r=await mcp.callTool('Dropbox','create_shared_link',{path_or_file_id:'/'+path});
+    const url=r?.payload?.url;
+    if(typeof url==='string'&&url.startsWith('https://')){appCache[path]=url;try{localStorage.setItem('kdp-app',JSON.stringify(appCache))}catch(e){}
+      show('Private link: only you can open it.',url)}
+    else{btn.disabled=false;btn.textContent='Open in Dropbox app';show('Dropbox did not return a link.')}}
+  catch(err){btn.disabled=false;btn.textContent='Open in Dropbox app';const c=err?.code;
+    show(c==='needs_reauth'?'Reconnect Dropbox in claude.ai Settings → Connectors.':c==='server_not_connected'?"Dropbox isn't connected. Check claude.ai Settings → Connectors.":
+      c==='approval_required'||c==='not_in_manifest'?'This needs your OK for Dropbox. Tap again and allow it.':c==='tool_error'?'Dropbox said: '+(err.message||'error').slice(0,160):
+      'Could not reach Dropbox right now ('+(c||'error')+'). Play still works.')}}
+
+function item(k){
+  if(k.startsWith('r:')){const x=REC.find(r=>'r:'+r.mt+r.id===k);if(!x||!HOST[x.pl])return null;const s=BY[x.id]||{t:base(x.path)};
+    return {k,t:s.t,m:[s.l,base(x.path)].filter(Boolean).join(' · '),pl:x.pl,dbx:pv(x.pl)}}
+  const s=BY[k];if(!s||!HOST[s.pl])return null;return {k,t:s.t,m:meta(s).replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>'),pl:s.pl,dbx:pv(s.pl)}}
+function startQueue(k){
+  const keys=k.startsWith('r:')?REC.map(r=>'r:'+r.mt+r.id):filtered().map(s=>s.id);
+  Q=keys.map(item).filter(Boolean);qi=Q.findIndex(x=>x.k===k);if(qi<0){Q=[item(k)].filter(Boolean);qi=0}playAt(qi)}
+async function playAt(i){
+  if(i<0||i>=Q.length)return;qi=i;const x=Q[i];curKey=x.k;
+  if(!unlocked){unlocked=true;au.src=SILENT;au.play().catch(()=>{})}
+  $('#pbar').hidden=false;$('#pT').textContent=x.t;$('#pM').textContent='Loading from Dropbox…';
+  let url;try{url=await tmpLink(x.pl)}catch(e){$('#pM').textContent=String(e.message).includes('auth')||String(e.message).includes('signed')?'Dropbox sign-in expired. Reload to sign in again.':'Could not reach Dropbox. Check your connection.';return}
+  if(curKey!==x.k)return;
+  au.src=url;au.play().catch(()=>{});
+  const nx=Q[i+1];if(nx)tmpLink(nx.pl).catch(()=>{});
+  $('#pbar').hidden=false;document.body.classList.add('playing');$('#pT').textContent=x.t;$('#pM').textContent=x.m;
+  if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:x.t,artist:'Kill Dave',album:x.m})}catch(e){}}
+  syncButtons()}
+function syncButtons(){
+  const paused=au.paused;$('#pPlay').innerHTML=paused?PLAY:PAUSE;
+  document.querySelectorAll('button.play[data-k]').forEach(b=>{const on=b.dataset.k===curKey;b.innerHTML=on&&!paused?PAUSE:PLAY;b.closest('.row')?.classList.toggle('cur',on)})}
+const fmt=t=>!isFinite(t)?'0:00':Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+au.addEventListener('play',syncButtons);au.addEventListener('pause',syncButtons);
+au.addEventListener('ended',()=>{if(qi+1<Q.length)playAt(qi+1);else syncButtons()});
+au.addEventListener('error',()=>{$('#pM').textContent='Could not load this song. Try Dropbox instead.'});
+let seeking=false;
+au.addEventListener('timeupdate',()=>{if(seeking)return;$('#pCur').textContent=fmt(au.currentTime);$('#pDur').textContent=fmt(au.duration);$('#pSeek').value=au.duration?Math.round(1000*au.currentTime/au.duration):0});
+$('#pSeek').addEventListener('input',()=>{seeking=true;$('#pCur').textContent=fmt(au.duration*$('#pSeek').value/1000)});
+$('#pSeek').addEventListener('change',()=>{if(au.duration)au.currentTime=au.duration*$('#pSeek').value/1000;seeking=false});
+$('#pPlay').onclick=()=>{if(!au.src)return;au.paused?au.play().catch(()=>{}):au.pause()};
+$('#pNext').onclick=()=>playAt(qi+1);
+$('#pPrev').onclick=()=>{if(au.currentTime>3)au.currentTime=0;else playAt(qi-1)};
+if('mediaSession' in navigator){const ms=navigator.mediaSession;const h=(a,f)=>{try{ms.setActionHandler(a,f)}catch(e){}};
+  h('play',()=>au.play());h('pause',()=>au.pause());h('nexttrack',()=>playAt(qi+1));h('previoustrack',()=>playAt(qi-1));
+  h('seekto',d=>{if(d.seekTime!=null)au.currentTime=d.seekTime})}
+$('#pPlay').innerHTML=PLAY;
+function fill(sel,vals){$(sel).innerHTML='<option value="">Any</option>'+vals.map(v=>`<option>${esc(v)}</option>`).join('')}
+async function getJSON(url,label){
+  const res=await dbx('https://content.dropboxapi.com/2/files/download',{path:'/Claude Catalog Scanner/player/'+url});if(!res.ok)throw new Error(res.status);
+  const rd=res.body?.getReader?.();if(!rd)return res.json();
+  let got=0,parts=[];for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('#sub').textContent=`Loading ${label}… ${(got/1024|0).toLocaleString()} KB`}
+  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()))}
+(async()=>{
+  try{await finishLogin()}catch(e){$('#sub').textContent=e.message;}
+  if(!LS.get('kd-refresh')){$('#sub').innerHTML='<button class="btn pri" id="login" style="font-size:17px;padding:12px 18px">Connect Dropbox</button><div style="margin-top:8px;opacity:.7">One time only. Songs stream straight from your Dropbox.</div>';$('#login').onclick=startLogin;return}
+  try{LIB=await getJSON('library.json','library');REC=await getJSON('recent.json','recent bounces')}
+  catch(e){$('#sub').textContent=String(e.message).includes('auth')?'Dropbox sign-in expired.':'Could not load the library. Reload the page to try again.';
+    if(String(e.message).match(/auth|signed/)){LS.del('kd-refresh');$('#sub').innerHTML+=' <button class="btn pri" id="login">Connect Dropbox</button>';$('#login').onclick=startLogin}return}
+  for(const s of LIB)if(s.pl)HOST[s.pl]=s.pl;for(const x of REC)if(x.pl)HOST[x.pl]=x.pl;
+  for(const s of LIB){BY[s.id]=s;s._h=[s.t,s.a,s.cw,s.g,s.l,s.k,s.ka,s.fo,s.src&&base(s.src),s.ty,(s.tg||[]).join(' '),s.vx,s.vg,s.vv,s.md,s.ds,s.al].join(' ').toLowerCase()}
+  const u=k=>[...new Set(LIB.map(s=>s[k]).filter(Boolean))].sort();
+  fill('#fLane',u('l'));fill('#fMood',[...new Set(LIB.map(s=>(s.md||'').split(' (')[0]).filter(Boolean))].sort());fill('#fType',u('ty'));fill('#fStatus',u('st'));fill('#fYear',[...new Set(LIB.map(yr).filter(Boolean))].sort().reverse());
+  const playable=LIB.filter(s=>s.pl).length,newest=REC[0]?new Date(REC[0].mt*1000).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+  const here=LIB.filter(s=>HOST[s.pl]).length;
+  $('#sub').textContent=`${LIB.length.toLocaleString()} songs · ${here.toLocaleString()} playable · newest bounce ${newest}`;
+  setTab(location.hash==='#recent'?'rec':'lib');
+  if(!window.claude)return;
+  db=await window.claude.use('db').catch(()=>null);if(!db)return;
+  const tmo=setTimeout(()=>{$('#gen').textContent='Stars and notes are not reachable yet. They will appear when the connection returns.'},10000);
+  db.collection('marks').onSnapshot(snap=>{if(!snap.metadata.fromCache){clearTimeout(tmo);$('#gen').textContent=''}
+      for(const d of snap.docs){if(!saving[d.id]&&!dirty.has(d.id))marks[d.id]=d.data()}
+      document.querySelectorAll('.row[data-id]').forEach(li=>{const st=li.querySelector('.st');if(st)st.textContent=stars(marks[li.dataset.id]?.s??BY[li.dataset.id]?.s0)});
+      if(preset==='star'||preset==='notes')render()},
+    err=>{clearTimeout(tmo);$('#gen').textContent='Stars and notes are unavailable in this view.'});
+})();
+}
+</script>
+</body>
+</html>
