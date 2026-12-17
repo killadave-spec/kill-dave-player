@@ -158,7 +158,7 @@ footer{border-top:1px solid var(--line);color:var(--mute);font-size:13px;padding
 footer p{margin:0 0 6px;max-width:70ch}
 </style>
 <footer class="wrap">
-  <p>Songs with a red play button play right here, from 128k copies stored in the player. A player page holds up to 256 MB, about 120 songs: your 50 newest bounces plus your top songs by weight. Songs marked <b>Dropbox ↗</b> open in Dropbox. To swap one in, open it and tap <b>Add to player</b>; it's added at the next refresh. "Versions" and "Original bounce" open your full-quality files in Dropbox.</p>
+  <p>Every song with a red play button streams straight from your Dropbox, so there is no storage limit. The small grey line under each title is the bounce file that plays. "Versions" and "Original bounce" open your full-quality files in Dropbox.</p>
   <p><b>Quiet</b> marks a full mix under −9 LUFS, below your −8 to −5 target. It turns red under −12 LUFS, which usually means the master chain was off. Stems, a cappellas and score cues aren't flagged. New bounces are checked every night.</p>
   <p>Stars and listening notes sync between your phone and computer. Your weekly scan adds new songs, and the Recent tab updates when the scan runs.</p>
   <p id="gen"></p>
@@ -172,6 +172,7 @@ const enc=p=>p.split('/').map(encodeURIComponent).join('/');
 const pv=p=>'https://www.dropbox.com/preview/'+enc(p);
 const fold=p=>'https://www.dropbox.com/home/'+enc(p);
 const base=p=>p.split('/').pop();
+const fnOf=s=>{const p=s.src||s.pl;return p?base(p):''};
 const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l15 8-15 8z"/></svg>';
 const PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
 const APP_KEY='ssti8lz7baflll4';
@@ -235,7 +236,7 @@ function playBtn(key,h,link,t){
 function rowHTML(s){
   const m=marks[s.id]||{};const link=s.pl?pv(s.pl):'';
   return `<li class="row${curKey===s.id?' cur':''}" data-id="${s.id}"><div class="rh">
-   <button class="main" aria-expanded="${open.has(s.id)}"><span class="t"><span class="dot d${s.tr||0}"></span>${esc(s.t)} <span class="st">${stars(m.s??s.s0)}</span>${tags(s)}</span><span class="m">${meta(s)}</span></button>
+   <button class="main" aria-expanded="${open.has(s.id)}"><span class="t"><span class="dot d${s.tr||0}"></span>${esc(s.t)} <span class="st">${stars(m.s??s.s0)}</span>${tags(s)}</span><span class="m">${meta(s)}</span>${fnOf(s)?`<span class="fn">${esc(fnOf(s))}</span>`:''}</button>
    ${playBtn(s.id,HOST[s.pl],link,s.t)}</div>
    ${open.has(s.id)?detHTML(s):''}</li>`}
 function detHTML(s){
@@ -367,7 +368,7 @@ async function appLink(btn){const s0=BY[btn.closest('.row').dataset.id];if(s0&&(
 function item(k){
   if(k.startsWith('r:')){const x=REC.find(r=>'r:'+r.mt+r.id===k);if(!x||!HOST[x.pl])return null;const s=BY[x.id]||{t:base(x.path)};
     return {k,t:s.t,m:[s.l,base(x.path)].filter(Boolean).join(' · '),pl:x.pl,dbx:pv(x.pl)}}
-  const s=BY[k];if(!s||!HOST[s.pl])return null;return {k,t:s.t,m:meta(s).replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>'),pl:s.pl,dbx:pv(s.pl)}}
+  const s=BY[k];if(!s||!HOST[s.pl])return null;return {k,t:s.t,m:[fnOf(s),meta(s)].filter(Boolean).join(' · ').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>'),pl:s.pl,dbx:pv(s.pl)}}
 function startQueue(k){
   const keys=k.startsWith('r:')?REC.map(r=>'r:'+r.mt+r.id):filtered().map(s=>s.id);
   Q=keys.map(item).filter(Boolean);qi=Q.findIndex(x=>x.k===k);if(qi<0){Q=[item(k)].filter(Boolean);qi=0}playAt(qi)}
