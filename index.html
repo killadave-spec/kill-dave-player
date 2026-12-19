@@ -402,25 +402,46 @@ if('mediaSession' in navigator){const ms=navigator.mediaSession;const h=(a,f)=>{
   h('seekto',d=>{if(d.seekTime!=null)au.currentTime=d.seekTime})}
 $('#pPlay').innerHTML=PLAY;
 function fill(sel,vals){$(sel).innerHTML='<option value="">Any</option>'+vals.map(v=>`<option>${esc(v)}</option>`).join('')}
-async function getJSON(url,label){
+async function getJSON(url,label,quiet){
   const res=await dbx('https://content.dropboxapi.com/2/files/download',{path:'/Claude Catalog Scanner/player/'+url});if(!res.ok)throw new Error(res.status);
   const rd=res.body?.getReader?.();if(!rd)return JSON.parse((await res.text()).replace(/:(-?Infinity|NaN)([,}])/g,':null$2'));
-  let got=0,parts=[];for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('#sub').textContent=`Loading ${label}… ${(got/1024|0).toLocaleString()} KB`}
+  let got=0,parts=[];for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(!quiet)$('#sub').textContent=`Loading ${label}… ${(got/1024|0).toLocaleString()} KB`}
   return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()).replace(/:(-?Infinity|NaN)([,}])/g,':null$2'))}
 (async()=>{
   try{await finishLogin()}catch(e){$('#sub').textContent=e.message;}
   if(!LS.get('kd-refresh')){$('#sub').innerHTML='<button class="btn pri" id="login" style="font-size:17px;padding:12px 18px">Connect Dropbox</button><div style="margin-top:8px;opacity:.7">One time only. Songs stream straight from your Dropbox.</div>';$('#login').onclick=startLogin;return}
-  try{LIB=await getJSON('library.json','library');REC=await getJSON('recent.json','recent bounces')}
-  catch(e){$('#sub').textContent=String(e.message).includes('auth')?'Dropbox sign-in expired.':'Could not load the library. Reload the page to try again.';
-    if(String(e.message).match(/auth|signed/)){LS.del('kd-refresh');$('#sub').innerHTML+=' <button class="btn pri" id="login">Connect Dropbox</button>';$('#login').onclick=startLogin}return}
-  for(const s of LIB)if(s.pl)HOST[s.pl]=s.pl;for(const x of REC)if(x.pl)HOST[x.pl]=x.pl;
-  for(const s of LIB){BY[s.id]=s;s._h=[s.t,s.a,s.cw,s.g,s.l,s.k,s.ka,s.fo,s.src&&base(s.src),s.ty,(s.tg||[]).join(' '),s.vx,s.vg,s.vv,s.md,s.ds,s.al].join(' ').toLowerCase()}
-  const u=k=>[...new Set(LIB.map(s=>s[k]).filter(Boolean))].sort();
-  fill('#fLane',u('l'));fill('#fMood',[...new Set(LIB.map(s=>(s.md||'').split(' (')[0]).filter(Boolean))].sort());fill('#fType',u('ty'));fill('#fStatus',u('st'));fill('#fYear',[...new Set(LIB.map(yr).filter(Boolean))].sort().reverse());
-  const playable=LIB.filter(s=>s.pl).length,newest=REC[0]?new Date(REC[0].mt*1000).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
-  const here=LIB.filter(s=>HOST[s.pl]).length;
-  $('#sub').textContent=`${LIB.length.toLocaleString()} songs · ${here.toLocaleString()} playable · newest bounce ${newest}`;
-  setTab(location.hash==='#recent'?'rec':'lib');
+  const sig=a=>a.length+':'+(a[0]?.mt||a[0]?.id||'')+':'+JSON.stringify(a,(k,v)=>k==='_h'?undefined:v).length;
+  let first=true,curSig='';
+  function apply(lib,rec,fresh){
+    const keep=first?null:['#fLane','#fMood','#fType','#fStatus','#fYear'].map(q=>[q,$(q).value]);
+    LIB=lib;REC=rec;HOST={};BY={};
+    for(const s of LIB)if(s.pl)HOST[s.pl]=s.pl;for(const x of REC)if(x.pl)HOST[x.pl]=x.pl;
+    for(const s of LIB){BY[s.id]=s;s._h=[s.t,s.a,s.cw,s.g,s.l,s.k,s.ka,s.fo,s.src&&base(s.src),s.ty,(s.tg||[]).join(' '),s.vx,s.vg,s.vv,s.md,s.ds,s.al].join(' ').toLowerCase()}
+    const u=k=>[...new Set(LIB.map(s=>s[k]).filter(Boolean))].sort();
+    fill('#fLane',u('l'));fill('#fMood',[...new Set(LIB.map(s=>(s.md||'').split(' (')[0]).filter(Boolean))].sort());fill('#fType',u('ty'));fill('#fStatus',u('st'));fill('#fYear',[...new Set(LIB.map(yr).filter(Boolean))].sort().reverse());
+    if(keep)for(const [q,v] of keep)$(q).value=v;
+    const newest=REC[0]?new Date(REC[0].mt*1000).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+    const here=LIB.filter(s=>HOST[s.pl]).length;
+    $('#sub').textContent=`${LIB.length.toLocaleString()} songs · ${here.toLocaleString()} playable · newest bounce ${newest}${fresh?'':' · checking for new…'}`;
+    if(first){first=false;setTab(location.hash==='#recent'?'rec':'lib')}else{tab==='rec'?renderRec():render()}}
+  const cGet=async n=>{try{const c=await caches.open('kd-data');const r=await c.match('/kd-data/'+n);return r?await r.json():null}catch(e){return null}};
+  const cPut=(n,o)=>{const t=JSON.stringify(o,(k,v)=>k==='_h'?undefined:v);return (async()=>{try{const c=await caches.open('kd-data');await c.put('/kd-data/'+n,new Response(t,{headers:{'Content-Type':'application/json'}}))}catch(e){}})()};
+  const [cl,cr]=await Promise.all([cGet('library.json'),cGet('recent.json')]);
+  const cached=!!(cl&&cr&&cl.length);
+  if(cached){for(const s of cl)delete s._h;curSig=sig(cl)+'|'+sig(cr);apply(cl,cr,false)}
+  try{
+    const realSub=$('#sub');
+    const [lib,rec]=await Promise.all([getJSON('library.json','library',cached),getJSON('recent.json','recent bounces',true)]);
+    const ns=sig(lib)+'|'+sig(rec);
+    if(ns!==curSig){cPut('library.json',lib);cPut('recent.json',rec);curSig=ns;
+      if(!cached||(scrollY<80&&!open.size)){apply(lib,rec,true)}
+      else{realSub.innerHTML=realSub.textContent.replace(' · checking for new…','')+' · <button class="btn" id="fresh" style="min-height:32px;padding:0 10px">New bounces · refresh</button>';$('#fresh').onclick=()=>{open.clear();apply(lib,rec,true);scrollTo(0,0)}}}
+    else{realSub.textContent=realSub.textContent.replace(' · checking for new…','')}}
+  catch(e){const auth=String(e.message).match(/auth|signed/);
+    if(cached&&!auth){$('#sub').textContent=$('#sub').textContent.replace(' · checking for new…',' · offline copy')}
+    else{$('#sub').textContent=auth?'Dropbox sign-in expired.':'Could not load the library. Reload the page to try again.';
+      if(auth){LS.del('kd-refresh');$('#sub').innerHTML+=' <button class="btn pri" id="login">Connect Dropbox</button>';$('#login').onclick=startLogin}
+      if(!cached)return}}
   if(!window.claude)return;
   db=await window.claude.use('db').catch(()=>null);if(!db)return;
   const tmo=setTimeout(()=>{$('#gen').textContent='Stars and notes are not reachable yet. They will appear when the connection returns.'},10000);
